@@ -20,7 +20,6 @@ describe('公費時程（疾管署 11401 版）', () => {
     expect(plan('hepb')).toEqual(['0:public', '1:public', '6:public']);
     expect(plan('bcg')).toEqual(['5:public']);
     expect(plan('dtap-hib-ipv')).toEqual(['2:public', '4:public', '6:public', '18:public']);
-    expect(plan('pcv13')).toEqual(['2:public', '4:public', '12:public']);
     expect(plan('mmr')).toEqual(['12:public', '60:public']);
     expect(plan('je')).toEqual(['15:public', '27:public']);
     expect(plan('hepa')).toEqual(['18:public', '27:public']);

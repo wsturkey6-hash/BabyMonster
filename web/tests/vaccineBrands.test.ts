@@ -37,14 +37,16 @@ describe('依廠牌決定劑次', () => {
     expect(months('ev71', {})).toEqual([2]);
   });
 
-  it('肺炎鏈球菌：未選與 13 價都是公費 2、4、12 個月；20 價自費 2、4、6、12 個月', () => {
-    const plan = (b: VaccineBrands) => dosesFor(byId('pcv13'), b).map((d) => `${d.ageMonths}:${d.funding}`);
-    const publicPlan = ['2:public', '4:public', '12:public'];
-    expect(byId('pcv13').name).toBe('肺炎鏈球菌疫苗');
-    expect(plan({})).toEqual(publicPlan);
-    expect(plan({ pcv13: 'pcv13' })).toEqual(publicPlan);
-    expect(plan({ pcv13: 'pcv20' })).toEqual(['2:self', '4:self', '6:self', '12:self']);
-    expect(doseProgressLabel(byId('pcv13'), byId('pcv13').doses[0])).toBe('第 1 劑・尚未選價數');
+  it('肺炎鏈球菌：未選預設四劑（13、13、20、20 價）；也可全程 13 價或 20 價', () => {
+    const v = byId('pcv13');
+    const plan = (b: VaccineBrands) => dosesFor(v, b).map((d) => `${d.ageMonths}:${d.funding}:${d.product}`);
+    const mixed = ['2:public:13價', '4:public:13價', '6:self:20價', '12:self:20價'];
+    expect(v.name).toBe('肺炎鏈球菌疫苗');
+    expect(plan({})).toEqual(mixed);
+    expect(plan({ pcv13: 'pcv13-pcv20' })).toEqual(mixed);
+    expect(plan({ pcv13: 'pcv13' })).toEqual(['2:public:13價', '4:public:13價', '12:public:13價']);
+    expect(plan({ pcv13: 'pcv20' })).toEqual(['2:self:20價', '4:self:20價', '6:self:20價', '12:self:20價']);
+    expect(doseProgressLabel(v, dosesFor(v)[2])).toBe('第 3 劑／共 4 劑・20價');
   });
 
   it('時程表依廠牌出現或消失', () => {

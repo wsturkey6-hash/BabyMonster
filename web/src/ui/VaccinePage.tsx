@@ -224,7 +224,7 @@ export default function VaccinePage({ profiles, currentBaby, onSelectBaby }: Pag
             const hidden = babyId ? hiddenDoseLabels(selected, brands, babyId, done) : [];
             return (
               <div className="brand-picker">
-                <p className="brand-picker-label">選擇{term}（不同{term}劑數不同）</p>
+                <p className="brand-picker-label">選擇{term}（不同{term}{selected.defaultBrand ? '時程' : '劑數'}不同）</p>
                 <div className="seg" role="group" aria-label={`${selected.name}${term}`}>
                   {selected.brands.map((b) => (
                     <button
@@ -233,20 +233,22 @@ export default function VaccinePage({ profiles, currentBaby, onSelectBaby }: Pag
                       className={brand?.id === b.id ? 'selected' : ''}
                       aria-pressed={brand?.id === b.id}
                       disabled={!currentBaby}
-                      onClick={() => chooseBrand(selected.id, brand?.id === b.id ? null : b.id)}
+                      onClick={() =>
+                        // 有預設的疫苗一定有一個選項生效，沒有「取消選擇」
+                        chooseBrand(selected.id, brand?.id === b.id && !selected.defaultBrand ? null : b.id)
+                      }
                     >
-                      {b.name}（{b.doses.length} 劑）
+                      {b.name}<span style={{ display: 'inline-block' }}>（{b.doses.length} 劑）</span>
                     </button>
                   ))}
                 </div>
                 {brand ? (
                   <p className="hint">
-                    {brand.maker}・共 {brand.doses.length} 劑{brand.note ? `。${brand.note}` : ''}（再點一次可取消選擇）
+                    {brand.maker}・共 {brand.doses.length} 劑{brand.note ? `。${brand.note}` : ''}{selected.defaultBrand ? '' : '（再點一次可取消選擇）'}
                   </p>
                 ) : (
                   <p className="hint">
-                    還沒選{term}，時程表先
-                    {selected.doses.length > 1 ? '依公費時程列出；選了之後會換成對應的劑次。' : '只列第一劑；選了之後會顯示完整劑次。'}
+                    還沒選{term}，時程表先只列第一劑；選了之後會顯示完整劑次。
                   </p>
                 )}
                 {hidden.length > 0 && (

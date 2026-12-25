@@ -22,8 +22,8 @@ export type Sex = 'male' | 'female';
 export const VACCINE_BRAND_OPTIONS = Object.freeze({
   rotavirus: Object.freeze(['rotarix', 'rotateq'] as const),
   ev71: Object.freeze(['envacgen', 'envax'] as const),
-  // 肺炎鏈球菌：疫苗 id 沿用 'pcv13'（舊接種紀錄的鍵），選項是價數
-  pcv13: Object.freeze(['pcv13', 'pcv20'] as const),
+  // 肺炎鏈球菌：疫苗 id 沿用 'pcv13'（舊接種紀錄的鍵），選項是價數；pcv13-pcv20 是前兩劑 13 價、後兩劑 20 價
+  pcv13: Object.freeze(['pcv13', 'pcv20', 'pcv13-pcv20'] as const),
 });
 
 export type BrandedVaccineId = keyof typeof VACCINE_BRAND_OPTIONS;

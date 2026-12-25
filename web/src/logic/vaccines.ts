@@ -18,8 +18,8 @@
  * B型流行性腦脊髓膜炎只有必思諾 Bexsero 一個廠牌，直接用 2+1 時程（基礎兩劑＋滿 1 歲後追加一劑）。
  * id 維持 'meningococcal'，舊的接種紀錄才對得上。
  *
- * 肺炎鏈球菌用同一套機制選 13 價或 20 價。13 價是公費常規疫苗，所以還沒選時照公費時程列出全部劑次，
- * 不像輪狀、腸病毒只列第一劑，以免漏掉 4 個月與 1 歲的提醒。20 價依沛兒20 仿單採 3+1 共四劑。
+ * 肺炎鏈球菌用同一套機制選價數，沒選時預設（defaultBrand）前兩劑公費 13 價、後兩劑自費 20 價的四劑計畫
+ * （使用者的醫院建議）。20 價依沛兒20 仿單採 3+1 共四劑，也允許由 13 價中途轉換。
  * id 維持 'pcv13'，理由同上。
  * RSV 單株抗體排在滿 6 個月（使用者指定；依產品與季節可更早施打，寫在 note）。
  *
@@ -40,6 +40,8 @@ export interface VaccineDose {
   label: string; // 第一劑 / 一劑
   ageMonths: number; // 接種月齡；0 代表出生 24 小時內
   funding: Funding;
+  /** 同一支疫苗各劑可能打不同產品時，標示這一劑打的是什麼（13價／20價）。 */
+  product?: string;
 }
 
 export interface VaccineBrand {
@@ -59,10 +61,12 @@ export interface Vaccine {
   en: string;
   /** 點疫苗名稱時跳出的說明，2–3 句。 */
   description: string;
-  /** 有 brands 時是未選廠牌所顯示的劑次：各廠牌共同的第一劑，或公費時程（肺炎鏈球菌）。 */
+  /** 有 brands 時是未選廠牌所顯示的劑次：各廠牌共同的第一劑；有 defaultBrand 時就是它的劑次。 */
   doses: VaccineDose[];
   /** 劑數依廠牌而不同的疫苗才有。 */
   brands?: VaccineBrand[];
+  /** 沒選時視為選了這個；省略代表一定要使用者自己選。 */
+  defaultBrand?: string;
   /** brands 選的是什麼，畫面用字；省略時是「廠牌」。 */
   brandTerm?: string;
   /** 每年接種這類無法用單一月齡表達的補充說明。 */
@@ -115,22 +119,33 @@ const EV71_BRANDS: BrandList<'ev71'> = [
   },
 ];
 
-const PCV_PUBLIC_DOSES: VaccineDose[] = [pub('第一劑', 2), pub('第二劑', 4), pub('第三劑', 12)];
+const pcv13 = (label: string, ageMonths: number): VaccineDose => ({ ...pub(label, ageMonths), product: '13價' });
+const pcv20 = (label: string, ageMonths: number): VaccineDose => ({ ...self(label, ageMonths), product: '20價' });
+
+const PCV_MIXED_DOSES: VaccineDose[] = [
+  pcv13('第一劑', 2), pcv13('第二劑', 4), pcv20('第三劑', 6), pcv20('第四劑', 12),
+];
 
 const PCV_BRANDS: BrandList<'pcv13'> = [
+  {
+    id: 'pcv13-pcv20',
+    name: '13＋20價',
+    maker: '前兩劑公費 13 價、後兩劑自費 20 價',
+    doses: PCV_MIXED_DOSES,
+  },
   {
     id: 'pcv13',
     name: '13價',
     maker: '輝瑞 Prevenar 13',
-    doses: PCV_PUBLIC_DOSES,
+    doses: [pcv13('第一劑', 2), pcv13('第二劑', 4), pcv13('第三劑', 12)],
     note: '公費常規疫苗',
   },
   {
     id: 'pcv20',
     name: '20價',
     maker: '輝瑞 Prevenar 20',
-    doses: [self('第一劑', 2), self('第二劑', 4), self('第三劑', 6), self('第四劑', 12)],
-    note: '涵蓋的血清型比 13 價多 7 種，需自費。已打過 13 價想改打 20 價，劑次請與醫師討論',
+    doses: [pcv20('第一劑', 2), pcv20('第二劑', 4), pcv20('第三劑', 6), pcv20('第四劑', 12)],
+    note: '涵蓋的血清型比 13 價多 7 種，需自費',
   },
 ];
 
@@ -175,9 +190,10 @@ export const VACCINES: Vaccine[] = [
     name: '肺炎鏈球菌疫苗',
     en: 'Pneumococcal conjugate (PCV)',
     description:
-      '預防肺炎鏈球菌引起的侵襲性感染，包括腦膜炎、菌血症與肺炎。兩歲以下幼兒免疫力尚未成熟，是重症的高危險群。可選公費的13價，或自費的20價。',
-    doses: PCV_PUBLIC_DOSES,
+      '預防肺炎鏈球菌引起的侵襲性感染，包括腦膜炎、菌血症與肺炎。兩歲以下幼兒免疫力尚未成熟，是重症的高危險群。13價為公費，20價需自費但涵蓋更多型別；可以前兩劑打13價、後兩劑改打20價。',
+    doses: PCV_MIXED_DOSES,
     brands: PCV_BRANDS,
+    defaultBrand: 'pcv13-pcv20',
     brandTerm: '價數',
   },
   {
@@ -281,11 +297,13 @@ export const VACCINES: Vaccine[] = [
   },
 ];
 
-/** 寶寶為這支疫苗選的廠牌；沒選或存的 id 不認得都回傳 undefined。 */
+/** 寶寶為這支疫苗選的廠牌；沒選或存的 id 不認得時用 defaultBrand，沒有預設就回傳 undefined。 */
 export function chosenBrand(vaccine: Vaccine, brands: VaccineBrands = {}): VaccineBrand | undefined {
   if (!vaccine.brands) return undefined;
   const id = (brands as Record<string, string | undefined>)[vaccine.id];
-  return vaccine.brands.find((b) => b.id === id);
+  return (
+    vaccine.brands.find((b) => b.id === id) ?? vaccine.brands.find((b) => b.id === vaccine.defaultBrand)
+  );
 }
 
 /** 這支疫苗目前要顯示的劑次：選了廠牌用廠牌的，否則用 vaccine.doses。 */
@@ -304,11 +322,12 @@ export function brandTermOf(vaccine: Vaccine): string {
   return vaccine.brandTerm ?? '廠牌';
 }
 
-/** 「第 2 劑／共 3 劑」；劑數未定時「第 1 劑・尚未選廠牌」。 */
+/** 「第 2 劑／共 3 劑」，有標產品時再加「・20價」；劑數未定時「第 1 劑・尚未選廠牌」。 */
 export function doseProgressLabel(vaccine: Vaccine, dose: VaccineDose, brands: VaccineBrands = {}): string {
   const i = dosesFor(vaccine, brands).indexOf(dose) + 1;
   const n = doseCount(vaccine, brands);
-  return n === null ? `第 ${i} 劑・尚未選${brandTermOf(vaccine)}` : `第 ${i} 劑／共 ${n} 劑`;
+  if (n === null) return `第 ${i} 劑・尚未選${brandTermOf(vaccine)}`;
+  return `第 ${i} 劑／共 ${n} 劑${dose.product ? `・${dose.product}` : ''}`;
 }
 
 export function ageMonthsLabel(ageMonths: number): string {
