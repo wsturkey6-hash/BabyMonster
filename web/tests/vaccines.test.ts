@@ -20,7 +20,6 @@ describe('公費時程（疾管署 11401 版）', () => {
     expect(plan('hepb')).toEqual(['0:public', '1:public', '6:public']);
     expect(plan('bcg')).toEqual(['5:public']);
     expect(plan('dtap-hib-ipv')).toEqual(['2:public', '4:public', '6:public', '18:public']);
-    expect(plan('pcv13')).toEqual(['2:public', '4:public', '12:public']);
     expect(plan('mmr')).toEqual(['12:public', '60:public']);
     expect(plan('je')).toEqual(['15:public', '27:public']);
     expect(plan('hepa')).toEqual(['18:public', '27:public']);
@@ -35,6 +34,7 @@ describe('自費時程（SIMBA 2026.03 版）', () => {
     expect(plan('rotavirus')).toEqual(['2:self']); // 未選廠牌只列第一劑，完整劑次見 vaccineBrands.test.ts
     expect(plan('meningococcal')).toEqual(['2:self', '4:self', '12:self']); // 必思諾 2+1
     expect(plan('ev71')).toEqual(['2:self']);
+    expect(plan('rsv-mab')).toEqual(['6:self']);
     expect(plan('dtap-hib-ipv-hepb')).toEqual(['6:self', '18:self']);
   });
 
@@ -101,7 +101,7 @@ describe('scheduleMilestones', () => {
   it('滿 1 歲帶出水痘與肺炎鏈球菌的間隔提醒，其他月齡沒有', () => {
     const ms = scheduleMilestones();
     expect(ms.find((m) => m.ageMonths === 12)!.note).toBe(
-      '水痘第一劑與 13 價結合型肺炎鏈球菌第三劑需間隔兩週',
+      '水痘第一劑與肺炎鏈球菌疫苗需間隔兩週',
     );
     expect(ms.find((m) => m.ageMonths === 2)!.note).toBeUndefined();
   });

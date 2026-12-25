@@ -5,6 +5,7 @@ import {
   SCHEDULE_SOURCES,
   VACCINES,
   ageMonthsLabel,
+  brandTermOf,
   chosenBrand,
   doseDate,
   doseProgressLabel,
@@ -219,11 +220,12 @@ export default function VaccinePage({ profiles, currentBaby, onSelectBaby }: Pag
           <p>{selected.description}</p>
           {selected.brands && (() => {
             const brand = chosenBrand(selected, brands);
+            const term = brandTermOf(selected);
             const hidden = babyId ? hiddenDoseLabels(selected, brands, babyId, done) : [];
             return (
               <div className="brand-picker">
-                <p className="brand-picker-label">選擇廠牌（不同廠牌劑數不同）</p>
-                <div className="seg" role="group" aria-label={`${selected.name}廠牌`}>
+                <p className="brand-picker-label">選擇{term}（不同{term}{selected.defaultBrand ? '時程' : '劑數'}不同）</p>
+                <div className="seg" role="group" aria-label={`${selected.name}${term}`}>
                   {selected.brands.map((b) => (
                     <button
                       key={b.id}
@@ -231,23 +233,28 @@ export default function VaccinePage({ profiles, currentBaby, onSelectBaby }: Pag
                       className={brand?.id === b.id ? 'selected' : ''}
                       aria-pressed={brand?.id === b.id}
                       disabled={!currentBaby}
-                      onClick={() => chooseBrand(selected.id, brand?.id === b.id ? null : b.id)}
+                      onClick={() =>
+                        // 有預設的疫苗一定有一個選項生效，沒有「取消選擇」
+                        chooseBrand(selected.id, brand?.id === b.id && !selected.defaultBrand ? null : b.id)
+                      }
                     >
-                      {b.name}（{b.doses.length} 劑）
+                      {b.name}<span style={{ display: 'inline-block' }}>（{b.doses.length} 劑）</span>
                     </button>
                   ))}
                 </div>
                 {brand ? (
                   <p className="hint">
-                    {brand.maker}・共 {brand.doses.length} 劑{brand.note ? `。${brand.note}` : ''}（再點一次可取消選擇）
+                    {brand.maker}・共 {brand.doses.length} 劑{brand.note ? `。${brand.note}` : ''}{selected.defaultBrand ? '' : '（再點一次可取消選擇）'}
                   </p>
                 ) : (
-                  <p className="hint">還沒選廠牌，時程表先只列第一劑；選了之後會顯示完整劑次。</p>
+                  <p className="hint">
+                    還沒選{term}，時程表先只列第一劑；選了之後會顯示完整劑次。
+                  </p>
                 )}
                 {hidden.length > 0 && (
                   <p className="hint brand-hidden-records">
                     已記錄過{hidden.join('、')}，
-                    {brand ? `但${brand.name}沒有${hidden.length > 1 ? '這幾劑' : '這一劑'}；改選對應的廠牌就會顯示。` : '選擇廠牌後就會顯示。'}
+                    {brand ? `但${brand.name}沒有${hidden.length > 1 ? '這幾劑' : '這一劑'}；改選對應的${term}就會顯示。` : `選擇${term}後就會顯示。`}
                   </p>
                 )}
               </div>

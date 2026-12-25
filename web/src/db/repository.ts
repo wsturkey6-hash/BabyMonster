@@ -99,7 +99,11 @@ export async function setVaccineBrand<K extends BrandedVaccineId>(
   await db.transaction('rw', db.profiles, async () => {
     const p = await db.profiles.get(babyId);
     if (!p) return;
-    const merged: VaccineBrands = { rotavirus: p.vaccineBrands?.rotavirus, ev71: p.vaccineBrands?.ev71 };
+    const merged: VaccineBrands = {
+      rotavirus: p.vaccineBrands?.rotavirus,
+      ev71: p.vaccineBrands?.ev71,
+      pcv13: p.vaccineBrands?.pcv13,
+    };
     merged[vaccineId] = brandId ?? undefined;
     const brands = Object.fromEntries(
       Object.entries(merged).filter(([, v]) => v !== undefined),

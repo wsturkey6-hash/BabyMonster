@@ -37,6 +37,18 @@ describe('依廠牌決定劑次', () => {
     expect(months('ev71', {})).toEqual([2]);
   });
 
+  it('肺炎鏈球菌：未選預設四劑（13、13、20、20 價）；也可全程 13 價或 20 價', () => {
+    const v = byId('pcv13');
+    const plan = (b: VaccineBrands) => dosesFor(v, b).map((d) => `${d.ageMonths}:${d.funding}:${d.product}`);
+    const mixed = ['2:public:13價', '4:public:13價', '6:self:20價', '12:self:20價'];
+    expect(v.name).toBe('肺炎鏈球菌疫苗');
+    expect(plan({})).toEqual(mixed);
+    expect(plan({ pcv13: 'pcv13-pcv20' })).toEqual(mixed);
+    expect(plan({ pcv13: 'pcv13' })).toEqual(['2:public:13價', '4:public:13價', '12:public:13價']);
+    expect(plan({ pcv13: 'pcv20' })).toEqual(['2:self:20價', '4:self:20價', '6:self:20價', '12:self:20價']);
+    expect(doseProgressLabel(v, dosesFor(v)[2])).toBe('第 3 劑／共 4 劑・20價');
+  });
+
   it('時程表依廠牌出現或消失', () => {
     expect(at(6, 'rotavirus', { rotavirus: 'rotateq' })).toBe(true);
     expect(at(6, 'rotavirus', { rotavirus: 'rotarix' })).toBe(false);
@@ -131,8 +143,9 @@ describe('setVaccineBrand', () => {
   it('清一支、留另一支', async () => {
     await setVaccineBrand(P, 'rotavirus', 'rotateq');
     await setVaccineBrand(P, 'ev71', 'envax');
+    await setVaccineBrand(P, 'pcv13', 'pcv20');
     await setVaccineBrand(P, 'rotavirus', null);
-    expect((await db.profiles.get(P))!.vaccineBrands).toEqual({ ev71: 'envax' });
+    expect((await db.profiles.get(P))!.vaccineBrands).toEqual({ ev71: 'envax', pcv13: 'pcv20' });
   });
 
   it('寶寶不存在時什麼都不做', async () => {
@@ -146,10 +159,10 @@ describe('備份檔', () => {
 
   it('廠牌選擇可來回匯出匯入', () => {
     const text = encodeV2({
-      profiles: [{ id: P, name: '小明', birthDate: 0, vaccineBrands: { ev71: 'envax' } }],
+      profiles: [{ id: P, name: '小明', birthDate: 0, vaccineBrands: { ev71: 'envax', pcv13: 'pcv20' } }],
       records: [],
     });
-    expect(decodeAny(text).profiles[0].vaccineBrands).toEqual({ ev71: 'envax' });
+    expect(decodeAny(text).profiles[0].vaccineBrands).toEqual({ ev71: 'envax', pcv13: 'pcv20' });
   });
 
   it('沒選廠牌時不輸出這個欄位', () => {
