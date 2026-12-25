@@ -156,6 +156,20 @@
       "error": null
     },
     {
+      "name": "profile 肺炎鏈球菌選 20 價",
+      "kind": "profile",
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "data": {
+        "id": "aaaaaaaa-0000-0000-0000-000000000001",
+        "name": "小明",
+        "birthDate": 0,
+        "vaccineBrands": {
+          "pcv13": "pcv20"
+        }
+      },
+      "error": null
+    },
+    {
       "name": "profile 廠牌值為 null 視為沒選",
       "kind": "profile",
       "id": "aaaaaaaa-0000-0000-0000-000000000001",
@@ -246,7 +260,7 @@
         "name": "小明",
         "birthDate": 0,
         "vaccineBrands": {
-          "pcv13": "x"
+          "bcg": "x"
         }
       },
       "error": "未知的疫苗"

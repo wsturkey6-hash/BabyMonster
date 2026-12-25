@@ -18,6 +18,11 @@
  * B型流行性腦脊髓膜炎只有必思諾 Bexsero 一個廠牌，直接用 2+1 時程（基礎兩劑＋滿 1 歲後追加一劑）。
  * id 維持 'meningococcal'，舊的接種紀錄才對得上。
  *
+ * 肺炎鏈球菌用同一套機制選 13 價或 20 價。13 價是公費常規疫苗，所以還沒選時照公費時程列出全部劑次，
+ * 不像輪狀、腸病毒只列第一劑，以免漏掉 4 個月與 1 歲的提醒。20 價依沛兒20 仿單採 3+1 共四劑。
+ * id 維持 'pcv13'，理由同上。
+ * RSV 單株抗體排在滿 6 個月（使用者指定；依產品與季節可更早施打，寫在 note）。
+ *
  * 時程會不定期調整，更新時請一併更新 SCHEDULE_SOURCES。
  */
 import type { BrandedVaccineId, VaccineBrands } from 'shared/validateEntity';
@@ -54,10 +59,12 @@ export interface Vaccine {
   en: string;
   /** 點疫苗名稱時跳出的說明，2–3 句。 */
   description: string;
-  /** 有 brands 時只放各廠牌共同的第一劑，未選廠牌時顯示。 */
+  /** 有 brands 時是未選廠牌所顯示的劑次：各廠牌共同的第一劑，或公費時程（肺炎鏈球菌）。 */
   doses: VaccineDose[];
   /** 劑數依廠牌而不同的疫苗才有。 */
   brands?: VaccineBrand[];
+  /** brands 選的是什麼，畫面用字；省略時是「廠牌」。 */
+  brandTerm?: string;
   /** 每年接種這類無法用單一月齡表達的補充說明。 */
   recurring?: string;
   note?: string;
@@ -108,6 +115,25 @@ const EV71_BRANDS: BrandList<'ev71'> = [
   },
 ];
 
+const PCV_PUBLIC_DOSES: VaccineDose[] = [pub('第一劑', 2), pub('第二劑', 4), pub('第三劑', 12)];
+
+const PCV_BRANDS: BrandList<'pcv13'> = [
+  {
+    id: 'pcv13',
+    name: '13價',
+    maker: '輝瑞 Prevenar 13',
+    doses: PCV_PUBLIC_DOSES,
+    note: '公費常規疫苗',
+  },
+  {
+    id: 'pcv20',
+    name: '20價',
+    maker: '輝瑞 Prevenar 20',
+    doses: [self('第一劑', 2), self('第二劑', 4), self('第三劑', 6), self('第四劑', 12)],
+    note: '涵蓋的血清型比 13 價多 7 種，需自費。已打過 13 價想改打 20 價，劑次請與醫師討論',
+  },
+];
+
 export const VACCINES: Vaccine[] = [
   {
     id: 'hepb',
@@ -146,11 +172,13 @@ export const VACCINES: Vaccine[] = [
   },
   {
     id: 'pcv13',
-    name: '13價結合型肺炎鏈球菌疫苗',
-    en: 'PCV13',
+    name: '肺炎鏈球菌疫苗',
+    en: 'Pneumococcal conjugate (PCV)',
     description:
-      '預防肺炎鏈球菌引起的侵襲性感染，包括腦膜炎、菌血症與肺炎。兩歲以下幼兒免疫力尚未成熟，是重症的高危險群。',
-    doses: [pub('第一劑', 2), pub('第二劑', 4), pub('第三劑', 12)],
+      '預防肺炎鏈球菌引起的侵襲性感染，包括腦膜炎、菌血症與肺炎。兩歲以下幼兒免疫力尚未成熟，是重症的高危險群。可選公費的13價，或自費的20價。',
+    doses: PCV_PUBLIC_DOSES,
+    brands: PCV_BRANDS,
+    brandTerm: '價數',
   },
   {
     id: 'rotavirus',
@@ -180,6 +208,15 @@ export const VACCINES: Vaccine[] = [
     doses: [self('第一劑', 2)],
     brands: EV71_BRANDS,
     note: '兩個廠牌劑數與間隔不同，不建議混打',
+  },
+  {
+    id: 'rsv-mab',
+    name: 'RSV單株抗體',
+    en: 'RSV monoclonal antibody',
+    description:
+      '預防呼吸道融合病毒（RSV）引起的細支氣管炎與肺炎。這不是疫苗，而是現成的抗體，施打後很快就有保護力，但會隨時間消退。RSV是嬰兒因下呼吸道感染住院的常見原因，月齡越小越容易變成重症。',
+    doses: [self('一劑', 6)],
+    note: '長效型單株抗體出生後即可施打，不必等到滿 6 個月，時機與劑量請諮詢小兒科醫師。部分早產兒與先天性心臟病嬰兒有健保給付',
   },
   {
     id: 'bcg',
@@ -262,11 +299,16 @@ export function doseCount(vaccine: Vaccine, brands: VaccineBrands = {}): number 
   return dosesFor(vaccine, brands).length;
 }
 
+/** 這支疫苗選的是「廠牌」還是「價數」。 */
+export function brandTermOf(vaccine: Vaccine): string {
+  return vaccine.brandTerm ?? '廠牌';
+}
+
 /** 「第 2 劑／共 3 劑」；劑數未定時「第 1 劑・尚未選廠牌」。 */
 export function doseProgressLabel(vaccine: Vaccine, dose: VaccineDose, brands: VaccineBrands = {}): string {
   const i = dosesFor(vaccine, brands).indexOf(dose) + 1;
   const n = doseCount(vaccine, brands);
-  return n === null ? `第 ${i} 劑・尚未選廠牌` : `第 ${i} 劑／共 ${n} 劑`;
+  return n === null ? `第 ${i} 劑・尚未選${brandTermOf(vaccine)}` : `第 ${i} 劑／共 ${n} 劑`;
 }
 
 export function ageMonthsLabel(ageMonths: number): string {
@@ -303,7 +345,7 @@ export interface Milestone {
 
 /** 同一次回診要打的疫苗彼此需要間隔時，註記在該月齡上。 */
 const MILESTONE_NOTES: Record<number, string> = {
-  12: '水痘第一劑與 13 價結合型肺炎鏈球菌第三劑需間隔兩週',
+  12: '水痘第一劑與肺炎鏈球菌疫苗需間隔兩週',
 };
 
 /** 所有疫苗依接種月齡分組，由小到大；組內公費排在自費前面，其餘維持疫苗定義順序。 */

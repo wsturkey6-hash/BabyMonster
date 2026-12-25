@@ -53,7 +53,7 @@ function stripUndefined<T extends Record<string, unknown>>(o: T): T {
  */
 function encodeVaccineBrands(b: VaccineBrands | undefined): VaccineBrands | undefined {
   if (!b) return undefined;
-  const out = stripUndefined({ rotavirus: b.rotavirus, ev71: b.ev71 });
+  const out = stripUndefined({ rotavirus: b.rotavirus, ev71: b.ev71, pcv13: b.pcv13 });
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
