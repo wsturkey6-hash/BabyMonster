@@ -8,13 +8,14 @@ import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 describe('重新登入的導覽會打到網路', () => {
-  it('/login 與 /api/ 都排除在 navigateFallback 之外', () => {
+  it('/login、/api/ 與 /cdn-cgi/（Access 登入回呼）都排除在 navigateFallback 之外', () => {
     const line = read('../vite.config.ts')
       .split('\n')
       .find((l) => l.includes('navigateFallbackDenylist:'));
     expect(line).toBeDefined();
     expect(line).toContain(String.raw`/^\/login$/`);
     expect(line).toContain(String.raw`/^\/api\//`);
+    expect(line).toContain(String.raw`/^\/cdn-cgi\//`);
   });
 
   it('按鈕導向 /login，不是 reload', () => {
