@@ -2,6 +2,11 @@
 
 > 每完成一個任務就更新此檔。SessionStart 會自動載入本檔，撞到用量上限 reset 後可據此接續。
 
+## 2026-12-29：家裡伺服器連不上時不再誤報「登入已過期」
+- 自訂網域上，Cloudflare 會把 Function 回的 JSON 502／504 換成 HTML 錯誤頁；客戶端先看 content-type 就誤判成登入過期。現在 5xx 一律顯示「伺服器暫時連不上」
+- 診斷方法：登入後用瀏覽器開 `/api/health`，看到 502 就是家裡的伺服器或 tunnel 有問題
+- 只改網頁，不需更新伺服器
+
 ## 2026-12-29：修正「重新登入」按了沒反應
 - 主因：Access 登入後導回 `/cdn-cgi/access/authorized`，被 service worker 的 navigateFallback 換成 index.html，cookie 設不成。已把 `/cdn-cgi/` 加進 denylist
 - 已經卡住的手機**不會自己好**：登入過期時 sw.js 也被 Access 擋下，拿不到新版。要先匯出備份、清除網站資料（或刪掉主畫面圖示重裝）、重新登入，再匯入備份
