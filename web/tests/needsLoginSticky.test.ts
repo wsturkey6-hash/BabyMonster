@@ -23,3 +23,11 @@ it('登入過期後背景重試期間維持 needsLogin（按鈕不消失），�
   await runSync();
   expect(getSyncStatus().phase).toBe('idle');
 });
+
+it('Cloudflare 把 502 換成 HTML 錯誤頁時是伺服器連不上，不是登入過期', async () => {
+  for (const code of [502, 504]) {
+    vi.stubGlobal('fetch', async () => new Response('<html>', { status: code, headers: { 'content-type': 'text/html' } }));
+    await runSync();
+    expect(getSyncStatus().phase).toBe('serverDown');
+  }
+});

@@ -241,6 +241,10 @@ export async function syncOnce(
     // manual 模式下瀏覽器把它包成 type 'opaqueredirect'、status 0，讀不到標頭也讀不到內容，
     // 所以必須在檢查 content-type 之前先擋下來，不能靠「不是 JSON」順便接住。
     if (res.type === 'opaqueredirect' || res.status === 0) throw new NeedsLoginError();
+    // 5xx 要先擋：自訂網域上 Cloudflare 會把 Pages Function 回的 JSON 502／504 換成自己的 HTML 錯誤頁，
+    // 先看 content-type 的話，家裡伺服器掛掉就會被說成「登入已過期」，而重新登入永遠修不好它。
+    // Access 要求登入只會是 401 或 302，不會是 5xx。
+    if (res.status >= 500) throw new Error(`同步失敗（HTTP ${res.status}）`);
     if (!res.headers.get('content-type')?.includes('application/json')) throw new NeedsLoginError();
     if (res.status >= 400 && res.status < 500) throw new RequestError(res.status);
     if (!res.ok) throw new Error(`同步失敗（HTTP ${res.status}）`);
