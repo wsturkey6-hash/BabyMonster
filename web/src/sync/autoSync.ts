@@ -22,6 +22,11 @@ function setStatus(patch: Partial<SyncStatus>) {
   listeners.forEach((l) => l());
 }
 
+/** 目前的狀態（給測試與非 React 的呼叫者）。 */
+export function getSyncStatus(): SyncStatus {
+  return status;
+}
+
 export function useSyncStatus(): SyncStatus {
   return useSyncExternalStore(
     (l) => {
@@ -53,7 +58,9 @@ export async function runSync(): Promise<void> {
     return;
   }
   running = true;
-  setStatus({ phase: 'syncing' });
+  // 登入過期時背景仍每 15 秒重試；若中途改顯示「同步中」，「重新登入」按鈕會被卸載，
+  // 手指剛好按在上面那一下就完全沒反應。所以維持 needsLogin，直到真的同步成功或換成別的錯誤
+  if (status.phase !== 'needsLogin') setStatus({ phase: 'syncing' });
   try {
     const { skipped, kept } = await syncOnce();
     // 只有「被伺服器拒收而留著」才算出問題。不能改看 outbox 是否非空：

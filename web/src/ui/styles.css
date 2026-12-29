@@ -501,7 +501,8 @@ select.baby-switcher {
   background: none;
   border: 1px solid currentColor;
   border-radius: var(--radius-full);
-  padding: 0 10px;
+  padding: 0 16px;
+  min-height: 36px;
 }
 
 /* ---- 副食品 ---- */
