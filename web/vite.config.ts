@@ -32,7 +32,9 @@ export default defineConfig({
         // 「登入過期」，兩支手機就會掛著一個假的重新登入橫幅。
         // /login 是「重新登入」按鈕的去處：這個導覽必須真的打到網路，Access 才有機會攔下來跑登入流程；
         // 被 SW 從 precache 回 index.html 的話，請求永遠到不了 Access，使用者就永遠登不回去。
-        navigateFallbackDenylist: [/^\/api\//, /^\/login$/],
+        // /cdn-cgi/* 是 Cloudflare 的：登入完 Access 導回 /cdn-cgi/access/authorized 才設 cookie，
+        // 被 SW 換成 index.html 的話 cookie 永遠設不成，畫面看起來就是「按了重新登入沒反應」。
+        navigateFallbackDenylist: [/^\/api\//, /^\/login$/, /^\/cdn-cgi\//],
         // 字型是 119 個子集檔、共 2.6 MB，全部 precache 會讓第一次安裝白等很久，
         // 而瀏覽器照 unicode-range 只會抓它真正需要的那幾個。改成用到才快取、之後長期沿用。
         globIgnores: ['**/fonts/*.woff2'],
