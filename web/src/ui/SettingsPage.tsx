@@ -9,7 +9,7 @@ import { MAX_NAME } from 'shared/validateEntity';
 import type { ProfileData, Sex } from '../logic/types';
 import { BabySwitcher } from './BabySwitcher';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { Toast } from './components/Toast';
+import { Toast, useToast } from './components/Toast';
 import { dateInputValue, msFromDateInput, ymdCompact } from './format';
 import type { PageProps } from './App';
 
@@ -28,18 +28,11 @@ export default function SettingsPage({ profiles, currentBaby, onSelectBaby }: Pa
   const [birth, setBirth] = useState(() => dateInputValue(Date.now()));
   const [sex, setSex] = useState<Sex | ''>('');
   const [exportScope, setExportScope] = useState('all');
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, show] = useToast(4000);
   const [pendingDelete, setPendingDelete] = useState<{ profile: ProfileData; count: number } | null>(null);
   const sync = useSyncStatus();
   const pending = useLiveQuery(() => db.outbox.count(), [], 0);
   const fileRef = useRef<HTMLInputElement>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
-
-  function show(msg: string) {
-    clearTimeout(toastTimer.current); // 連續顯示時，避免前一個計時器提早清掉新訊息
-    setToast(msg);
-    toastTimer.current = setTimeout(() => setToast(null), 4000);
-  }
 
   function startEdit(p: ProfileData) {
     setEditingId(p.id);

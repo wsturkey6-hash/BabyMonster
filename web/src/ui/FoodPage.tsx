@@ -14,8 +14,9 @@ import {
 import { BabySwitcher } from './BabySwitcher';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { AlertIcon, CheckIcon } from './components/icons';
-import { Toast } from './components/Toast';
+import { Toast, useToast } from './components/Toast';
 import { datetimeLocalValue, dayGroupLabel, msFromDatetimeLocal, timeHM } from './format';
+import { prefersReducedMotion, useModalDialog } from './motion';
 import type { PageProps } from './App';
 
 type View = 'records' | 'table';
@@ -33,8 +34,7 @@ function StatusIcon({ status }: { status: FoodStatus }) {
 
 export default function FoodPage({ profiles, currentBaby, onSelectBaby }: PageProps) {
   const [view, setView] = useState<View>('records');
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [toast, showToast] = useToast(3000);
   const babyId = currentBaby?.id ?? null;
 
   const records = useLiveQuery(
@@ -50,13 +50,6 @@ export default function FoodPage({ profiles, currentBaby, onSelectBaby }: PagePr
 
   const age = currentBaby ? babyAge(currentBaby.birthDate, Date.now()) : null;
   const ageMonths = age ? age.years * 12 + age.months : null;
-
-  function showToast(msg: string) {
-    clearTimeout(toastTimer.current);
-    setToast(msg);
-    toastTimer.current = setTimeout(() => setToast(null), 3000);
-  }
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   return (
     <main className="page">
@@ -123,8 +116,7 @@ function RecordsView({ babyId, records, marks, ageMonths, showToast }: ViewProps
     setEditing(r);
     setFormOpen(true);
     requestAnimationFrame(() => {
-      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-      formRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      formRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
       headingRef.current?.focus({ preventScroll: true });
     });
   }
@@ -138,7 +130,7 @@ function RecordsView({ babyId, records, marks, ageMonths, showToast }: ViewProps
   return (
     <>
       {formOpen ? (
-        <section className="card" ref={formRef}>
+        <section className="card scroll-target" ref={formRef}>
           <h2 ref={headingRef} tabIndex={-1}>{editing ? '修改紀錄' : '新增紀錄'}</h2>
           <FoodForm
             key={editing?.id ?? 'new'}
@@ -441,15 +433,12 @@ function ReactionDialog({
   choices: { food: string; checked: boolean }[];
   onSubmit: (foods: string[]) => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const { ref, closeThen } = useModalDialog();
   const [checked, setChecked] = useState(() => choices.filter((c) => c.checked).map((c) => c.food));
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
 
   return (
     <dialog ref={ref} className="confirm-dialog" aria-labelledby="reaction-title"
-      onCancel={(e) => { e.preventDefault(); onSubmit([]); }}>
+      onCancel={(e) => { e.preventDefault(); closeThen(() => onSubmit([])); }}>
       <p className="title" id="reaction-title">要標成「有反應」嗎？</p>
       <p className="message">紀錄已儲存。勾選可能引起反應的食材，試敏表上會標成紅色。</p>
       <div className="reaction-choices">
@@ -465,9 +454,9 @@ function ReactionDialog({
         })}
       </div>
       <div className="actions">
-        <button className="btn" type="button" onClick={() => onSubmit([])}>不用</button>
+        <button className="btn" type="button" onClick={() => closeThen(() => onSubmit([]))}>不用</button>
         <button className="btn btn-danger" type="button" disabled={checked.length === 0}
-          onClick={() => onSubmit(checked)}>標記</button>
+          onClick={() => closeThen(() => onSubmit(checked))}>標記</button>
       </div>
     </dialog>
   );
@@ -477,13 +466,14 @@ function ReactionDialog({
 
 function TableView({ babyId, records, marks, ageMonths, showToast }: ViewProps) {
   const [sheetFood, setSheetFood] = useState<string | null>(null);
+  /** 剛改過狀態的食材：只有這一格播打勾，不讓整張表一起動。 */
+  const [justSet, setJustSet] = useState<string | null>(null);
   const marksMap = useMemo(() => marksByFood(marks), [marks]);
   const custom = useMemo(() => customFoods(records, marks), [records, marks]);
   const current = ageMonths !== null ? currentMonthGroup(ageMonths) : null;
 
   const jump = (id: string, smooth: boolean) => {
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    document.getElementById(id)?.scrollIntoView({ behavior: smooth && !reduceMotion ? 'smooth' : 'auto', block: 'start' });
+    document.getElementById(id)?.scrollIntoView({ behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto', block: 'start' });
   };
 
   // 切到試敏表時自動捲到目前月齡那一區
@@ -494,6 +484,7 @@ function TableView({ babyId, records, marks, ageMonths, showToast }: ViewProps) 
 
   async function choose(food: string, status: FoodStatus) {
     setSheetFood(null);
+    setJustSet(food);
     try {
       await setFoodMarks(babyId, [food], status);
     } catch {
@@ -506,7 +497,7 @@ function TableView({ babyId, records, marks, ageMonths, showToast }: ViewProps) 
     const status = foodStatus(food, records, marksMap);
     return (
       <li key={food}>
-        <button type="button" className={'food-cell ' + status} onClick={() => setSheetFood(food)}>
+        <button type="button" className={'food-cell ' + status + (justSet === food ? ' just-set' : '')} onClick={() => setSheetFood(food)}>
           {no !== undefined && <span className="food-no">{no}</span>}
           <span className="food-name">{food}</span>
           <StatusIcon status={status} />
@@ -533,7 +524,7 @@ function TableView({ babyId, records, marks, ageMonths, showToast }: ViewProps) 
       </ul>
 
       {FOOD_GROUPS.map((g) => (
-        <section key={g.month} id={`food-month-${g.month}`} className={'card food-section' + (g.month === current ? ' current' : '')}>
+        <section key={g.month} id={`food-month-${g.month}`} className={'card scroll-target food-section' + (g.month === current ? ' current' : '')}>
           <h2>
             {g.month} 個月
             {g.month === current && <span className="current-badge">目前月齡</span>}
@@ -541,7 +532,7 @@ function TableView({ babyId, records, marks, ageMonths, showToast }: ViewProps) 
           <ul className="food-grid">{g.items.map(([no, name]) => cell(name, no))}</ul>
         </section>
       ))}
-      <section id="food-month-other" className="card food-section">
+      <section id="food-month-other" className="card scroll-target food-section">
         <h2>其他</h2>
         {custom.length === 0
           ? <p className="hint">新增紀錄時輸入表上沒有的食材，會出現在這裡。</p>
@@ -565,26 +556,23 @@ function StatusSheet({
   onChoose: (s: FoodStatus) => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  const { ref, closeThen } = useModalDialog();
 
   return (
     <dialog ref={ref} className="sheet-dialog" aria-labelledby="sheet-title"
-      onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+      onCancel={(e) => { e.preventDefault(); closeThen(onClose); }}
+      onClick={(e) => { if (e.target === ref.current) closeThen(onClose); }}>
       <div className="panel">
         <p className="title" id="sheet-title">{food}</p>
         <div className="sheet-options">
           {STATUSES.map((s) => (
             <button key={s} type="button" className={'food-cell ' + s + (s === status ? ' selected' : '')}
-              aria-pressed={s === status} onClick={() => onChoose(s)}>
+              aria-pressed={s === status} onClick={() => closeThen(() => onChoose(s))}>
               <StatusIcon status={s} />{FOOD_STATUS_NAMES[s]}
             </button>
           ))}
         </div>
-        <button className="btn" type="button" onClick={onClose}>取消</button>
+        <button className="btn" type="button" onClick={() => closeThen(onClose)}>取消</button>
       </div>
     </dialog>
   );

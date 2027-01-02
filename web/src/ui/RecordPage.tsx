@@ -9,9 +9,12 @@ import { AMOUNT_NAMES, BRISTOL_NAMES, SLEEP_EVENT_NAMES, type Amount, type Brist
 import { isAbnormalStoolColor } from '../logic/stoolColorCard';
 import { BabySwitcher } from './BabySwitcher';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { BabyFaceIcon } from './components/icons';
+import { BabyFaceIcon, CheckIcon } from './components/icons';
+import { Reveal } from './components/Reveal';
 import { StoolColorPicker } from './components/StoolColorPicker';
+import { Toast, useToast } from './components/Toast';
 import { dateInputValue, datetimeLocalValue, monthDay, msFromDatetimeLocal, timeHM } from './format';
+import { enterRow, leaveRow, prefersReducedMotion } from './motion';
 import type { PageProps } from './App';
 
 const BRISTOL_TYPES: BristolType[] = [1, 2, 3, 4, 5, 6, 7];
@@ -39,6 +42,17 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
   const [height, setHeight] = useState('');
   const [headCirc, setHeadCirc] = useState('');
   const [note, setNote] = useState('');
+  const [toast, showToast] = useToast(2500);
+  /** 剛存好：按鈕短暫顯示「已儲存」。 */
+  const [justSaved, setJustSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(savedTimer.current), []);
+  const [facePlays, setFacePlays] = useState(0);
+  /** 剛新增的那筆，出現在清單時播一次進場。 */
+  const addedId = useRef<string | null>(null);
+  /** 資料庫裡已經刪掉、畫面上還在播退場的那筆。 */
+  const [leaving, setLeaving] = useState<RecordData | null>(null);
+  const leavingRef = useRef<HTMLLIElement>(null);
   const formCardRef = useRef<HTMLElement>(null);
   const formHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -58,6 +72,13 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
     [currentBaby?.id, dateInputValue(viewDay)], // 只在「日」變動時重查，改時／分不必重查
     [] as RecordData[],
   );
+
+  const shownRecords = leaving && !dayRecords.some((r) => r.id === leaving.id)
+    ? [...dayRecords, leaving].sort((a, b) => b.timestamp - a.timestamp)
+    : dayRecords;
+  useEffect(() => {
+    if (leaving) return leaveRow(leavingRef.current, () => setLeaving(null));
+  }, [leaving]);
 
   useEffect(() => {
     if (!editing) return;
@@ -86,8 +107,7 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
     setEditing(r);
     // 等 React 把標題換成「編輯記錄」之後再捲動與移焦點
     requestAnimationFrame(() => {
-      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-      formCardRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      formCardRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
       formHeadingRef.current?.focus({ preventScroll: true }); // preventScroll：別打斷上面的平滑捲動
     });
   }
@@ -144,7 +164,18 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
       ...(parseNum(headCirc) !== undefined ? { headCircumference: parseNum(headCirc) } : {}),
       ...(note.trim() !== '' ? { note: note.trim() } : {}),
     };
-    await db.records.put(rec);
+    if (!editing) addedId.current = rec.id;
+    try {
+      await db.records.put(rec);
+    } catch {
+      addedId.current = null;
+      showToast('沒有存到，請再試一次');
+      return;
+    }
+    showToast(editing ? '已儲存變更' : rec.feedAmount != null ? `已儲存 ${rec.feedAmount} ml` : '已儲存記錄');
+    setJustSaved(true);
+    clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setJustSaved(false), 1100);
     // 記在今天就把時間更新成現在；補登其他日期則留在那天，繼續補下一筆
     reset(!sameLocalDay(rec.timestamp, Date.now()));
   }
@@ -153,14 +184,21 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
     const r = pendingDelete;
     setPendingDelete(null);
     if (!r) return;
-    await db.records.delete(r.id);
+    setLeaving(r); // 先標記，清單重查後這列才會留著播退場；刪除本身不等動畫
+    try {
+      await db.records.delete(r.id);
+    } catch {
+      setLeaving(null);
+      showToast('沒有刪掉，請再試一次');
+      return;
+    }
     if (editing?.id === r.id) reset();
   }
 
   return (
     <main className="page">
       <header className="page-header">
-        <h1><span className="h1-icon"><BabyFaceIcon /></span>{currentBaby?.name ?? 'BabyMonster'}</h1>
+        <h1><span key={facePlays} className="h1-icon baby-face" onClick={() => setFacePlays((n) => n + 1)}><BabyFaceIcon /></span>{currentBaby?.name ?? 'BabyMonster'}</h1>
         {currentBaby && <span className="age">{ageDisplayText(babyAge(currentBaby.birthDate, Date.now()))}</span>}
         <BabySwitcher profiles={profiles} currentBaby={currentBaby} onSelect={onSelectBaby} />
       </header>
@@ -182,8 +220,8 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
             if (v === null) { setStoolAmount(null); setStoolShape(null); }
           }} />
         </div>
-        {stoolColor !== null && (
-          <>
+        <Reveal show={stoolColor !== null}>
+          <div>
             <div className="field">
               <span className="field-label">大便量</span>
               <div className="seg">
@@ -206,8 +244,8 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
               </select>
               <p className="hint">新生兒／母乳寶寶的便便天生偏軟，常落在 6–7 型，此量表僅供描述參考。</p>
             </div>
-          </>
-        )}
+          </div>
+        </Reveal>
         <div className="field">
           <span className="field-label">小便</span>
           <div className="seg">
@@ -219,7 +257,7 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
             </button>
           </div>
         </div>
-        {urine && (
+        <Reveal show={urine}>
           <div className="field">
             <span className="field-label">小便量</span>
             <div className="seg">
@@ -232,7 +270,7 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
               ))}
             </div>
           </div>
-        )}
+        </Reveal>
         <div className="field">
           <span className="field-label">睡眠</span>
           <div className="seg">
@@ -268,7 +306,9 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
           <textarea id="rec-note" name="note" maxLength={MAX_NOTE} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <button className="btn btn-primary" type="button" onClick={() => void save()}>
-          {editing ? '儲存變更' : '儲存記錄'}
+          {justSaved
+            ? <span className="saved-label"><CheckIcon />已儲存</span>
+            : editing ? '儲存變更' : '儲存記錄'}
         </button>
         {editing && (
           <button className="btn" type="button" style={{ width: '100%', marginTop: 8 }} onClick={() => reset()}>
@@ -279,14 +319,17 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
 
       <section className="card">
         <h2>{isViewingToday ? '今日記錄' : `${monthDay(viewDay)} 記錄`}</h2>
-        {dayRecords.length === 0 && (
+        {shownRecords.length === 0 && (
           <p className="hint">{isViewingToday ? '今天還沒有記錄。' : `${monthDay(viewDay)} 沒有記錄。`}</p>
         )}
         <ul className="timeline">
-          {dayRecords.map((r) => (
-            <li key={r.id} className="timeline-item">
+          {shownRecords.map((r) => (
+            <li key={r.id} className="timeline-item"
+              ref={r.id === leaving?.id ? leavingRef : (el) => {
+                if (el && addedId.current === r.id) { addedId.current = null; enterRow(el); }
+              }}>
               <span className="time">{timeHM(r.timestamp)}</span>
-              <button type="button" className="body" aria-label="編輯這筆記錄" onClick={() => startEditing(r)}>
+              <button type="button" className="body" aria-label="編輯這筆記錄" disabled={r.id === leaving?.id} onClick={() => startEditing(r)}>
                 <span className="chips">
                   {r.feedAmount != null && <span className="chip">🍼 {r.feedAmount} ml</span>}
                   {r.stoolColor != null && (
@@ -307,7 +350,7 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
                   {r.note && <span className="chip">📝 {r.note}</span>}
                 </span>
               </button>
-              <button className="btn btn-danger" type="button" onClick={() => setPendingDelete(r)}>刪除</button>
+              <button className="btn btn-danger" type="button" disabled={r.id === leaving?.id} onClick={() => setPendingDelete(r)}>刪除</button>
             </li>
           ))}
         </ul>
@@ -321,6 +364,8 @@ export default function RecordPage({ profiles, currentBaby, onSelectBaby }: Page
           onCancel={() => setPendingDelete(null)}
         />
       )}
+
+      <Toast message={toast} />
     </main>
   );
 }

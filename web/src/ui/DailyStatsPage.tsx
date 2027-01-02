@@ -4,6 +4,7 @@ import { db } from '../db/db';
 import { dailySummary, dayNotes, feedTarget } from '../logic/dailyStats';
 import { dailySleepMinutes } from '../logic/sleep';
 import type { ProfileData, RecordData } from '../logic/types';
+import { CountUp } from './components/CountUp';
 import { dateInputValue, formatNumber, msFromDateInput, timeHM } from './format';
 
 /** 統計分頁的「每日」模式。頁首與模式切換在 StatsPage。 */
@@ -35,15 +36,15 @@ export default function DailyStatsPanel({ currentBaby }: { currentBaby: ProfileD
       <div className="stat-grid">
         <div className="stat-card">
           <div className="label">大便次數</div>
-          <div className="stat-value">{s.stoolCount}<span className="unit">次</span></div>
+          <div className="stat-value"><CountUp value={s.stoolCount} format={formatNumber} /><span className="unit">次</span></div>
         </div>
         <div className="stat-card">
           <div className="label">小便次數</div>
-          <div className="stat-value">{s.urineCount}<span className="unit">次</span></div>
+          <div className="stat-value"><CountUp value={s.urineCount} format={formatNumber} /><span className="unit">次</span></div>
         </div>
         <div className="stat-card">
           <div className="label">總喝奶量</div>
-          <div className="stat-value">{formatNumber(s.totalFeed)}<span className="unit">ml</span></div>
+          <div className="stat-value"><CountUp value={s.totalFeed} format={formatNumber} /><span className="unit">ml</span></div>
           {target === null ? (
             <p className="goal-empty">記一次體重就會算出最少奶量</p>
           ) : (
@@ -77,15 +78,15 @@ export default function DailyStatsPanel({ currentBaby }: { currentBaby: ProfileD
         </div>
         <div className="stat-card">
           <div className="label">平均體溫</div>
-          <div className="stat-value">{formatNumber(s.averageTemperature)}<span className="unit">°C</span></div>
+          <div className="stat-value"><CountUp value={s.averageTemperature} format={formatNumber} /><span className="unit">°C</span></div>
         </div>
         <div className="stat-card">
           <div className="label">平均體重</div>
-          <div className="stat-value">{formatNumber(s.averageWeight, 0)}<span className="unit">g</span></div>
+          <div className="stat-value"><CountUp value={s.averageWeight} format={(n) => formatNumber(n, 0)} /><span className="unit">g</span></div>
         </div>
         <div className="stat-card">
           <div className="label">睡眠時間</div>
-          <div className="stat-value">{formatNumber(sleepMinutes / 60)}<span className="unit">小時</span></div>
+          <div className="stat-value"><CountUp value={sleepMinutes / 60} format={formatNumber} /><span className="unit">小時</span></div>
         </div>
       </div>
 

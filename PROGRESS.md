@@ -2,6 +2,16 @@
 
 > 每完成一個任務就更新此檔。SessionStart 會自動載入本檔，撞到用量上限 reset 後可據此接續。
 
+## 2027-01-02：介面動畫（圖示「活潑慶祝」、按鈕與畫面「黏土 Q 彈」）
+- 固定的進場與圖示動畫在 `styles.css` 最下面；要量尺寸或等退場的在 `src/ui/motion.ts`、`Reveal.tsx`、`CountUp.tsx`。沒有新增套件
+- 按鈕彈回用 `startSquish()` 一個 document 監聽處理；新的按鈕樣式要加進 `SQUISHY` 與 styles.css 的按壓清單
+- `<dialog>` 一律用 `useModalDialog()` 的 `closeThen()` 關閉，才會播退場、也防連點
+- 刪除記錄不等動畫；畫面上那列靠 `leaving` 狀態留著播完
+- 會被 `scrollIntoView` 捲到的卡片加 `scroll-target`（只淡入），位移動畫會讓捲動停錯位置
+- 記錄頁儲存後新增提示與「已儲存」，存檔／刪除失敗也會提示
+- 系統開「減少動態效果」時全部直接顯示結果
+- 只改網頁，不需更新伺服器
+
 ## 2026-12-29：家裡伺服器連不上時不再誤報「登入已過期」
 - 自訂網域上，Cloudflare 會把 Function 回的 JSON 502／504 換成 HTML 錯誤頁；客戶端先看 content-type 就誤判成登入過期。現在 5xx 一律顯示「伺服器暫時連不上」
 - 診斷方法：登入後用瀏覽器開 `/api/health`，看到 502 就是家裡的伺服器或 tunnel 有問題

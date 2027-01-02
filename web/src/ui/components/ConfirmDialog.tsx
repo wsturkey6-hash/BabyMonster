@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useModalDialog } from '../motion';
 
 interface ConfirmDialogProps {
   message: string;
@@ -13,11 +13,7 @@ interface ConfirmDialogProps {
  * 用 <dialog>.showModal() 取得原生的焦點鎖定、背景 inert 與 Esc 關閉。
  */
 export function ConfirmDialog({ message, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  const { ref, closeThen } = useModalDialog();
 
   return (
     <dialog
@@ -27,15 +23,15 @@ export function ConfirmDialog({ message, confirmLabel, onConfirm, onCancel }: Co
       aria-describedby="confirm-message"
       onCancel={(e) => {
         e.preventDefault(); // 讓 Esc 走同一條取消路徑，由 React state 收掉視窗
-        onCancel();
+        closeThen(onCancel);
       }}
     >
       <p className="title" id="confirm-title">BabyMonster</p>
       <p className="message" id="confirm-message">{message}</p>
       {/* 取消排在前面：showModal() 會把焦點放在第一個可聚焦元素，破壞性動作不該預設被聚焦 */}
       <div className="actions">
-        <button className="btn" type="button" onClick={onCancel}>取消</button>
-        <button className="btn btn-danger" type="button" onClick={onConfirm}>{confirmLabel}</button>
+        <button className="btn" type="button" onClick={() => closeThen(onCancel)}>取消</button>
+        <button className="btn btn-danger" type="button" onClick={() => closeThen(onConfirm)}>{confirmLabel}</button>
       </div>
     </dialog>
   );

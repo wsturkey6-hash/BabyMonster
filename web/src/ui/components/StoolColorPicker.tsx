@@ -1,4 +1,5 @@
 import { STOOL_NUMBERS, isAbnormalStoolColor, stoolColorHex, stoolTextHex } from '../../logic/stoolColorCard';
+import { Reveal } from './Reveal';
 
 interface Props {
   value: number | null;
@@ -23,11 +24,11 @@ export function StoolColorPicker({ value, onChange }: Props) {
           </button>
         ))}
       </div>
-      {value !== null && isAbnormalStoolColor(value) && (
+      <Reveal show={value !== null && isAbnormalStoolColor(value)}>
         <p className="warn" role="alert">
           ⚠️ {value} 號屬異常（白陶土色系），可能是膽道閉鎖等警訊，請儘速就醫確認。
         </p>
-      )}
+      </Reveal>
       <p className="hint">色塊為近似色，實體大便卡為最終判讀依據。再點一次可取消選擇。</p>
     </div>
   );

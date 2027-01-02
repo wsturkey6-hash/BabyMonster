@@ -4,6 +4,7 @@ import { db } from '../db/db';
 import { loadCurrentBabyId, resolveCurrentBaby, saveCurrentBabyId } from '../db/repository';
 import type { ProfileData } from '../logic/types';
 import { startAutoSync, useSyncStatus } from '../sync/autoSync';
+import { startSquish } from './motion';
 import RecordPage from './RecordPage';
 import StatsPage, { type StatsMode } from './StatsPage';
 import FoodPage from './FoodPage';
@@ -90,9 +91,14 @@ export default function App() {
   }, []);
 
   useEffect(() => startAutoSync(), []);
+  useEffect(() => startSquish(), []);
+
+  // 每點一次分頁就換 key 讓圖示重新掛載，重複點同一個分頁也會再播一次
+  const [iconPlays, setIconPlays] = useState(0);
 
   const selectTab = (t: Tab) => {
     setTab(t);
+    setIconPlays((n) => n + 1);
     history.replaceState(null, '', '#' + (t === 'stats' ? STATS_HASH[statsMode] : t));
   };
   const selectStatsMode = (m: StatsMode) => {
@@ -119,6 +125,8 @@ export default function App() {
       {tab === 'vaccine' && <VaccinePage {...pageProps} />}
       {tab === 'settings' && <SettingsPage {...pageProps} />}
       <nav className="tabbar">
+        <span className="tab-pill" aria-hidden="true"
+          style={{ transform: `translateX(${TABS.findIndex((t) => t.key === tab) * 100}%)` }} />
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -126,7 +134,7 @@ export default function App() {
             aria-current={tab === t.key ? 'page' : undefined}
             onClick={() => selectTab(t.key)}
           >
-            <span className="icon"><t.icon /></span>
+            <span key={tab === t.key ? iconPlays : -1} className="icon"><t.icon /></span>
             {t.label}
           </button>
         ))}
